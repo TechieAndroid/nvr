@@ -1,0 +1,19 @@
+streams:
+  front:
+    - rtsp://admin:YOUR_CAMERA_PASSWORD@192.168.50.125:554/h264Preview_01_main
+    - ffmpeg:front#video=h264#hardware=vaapi#audio=opus#raw=-vf scale=in_w:in_h
+  rear:
+    - rtsp://admin:YOUR_CAMERA_PASSWORD@192.168.50.246:554/h264Preview_01_main
+    - ffmpeg:rear#video=h264#hardware=vaapi#audio=opus#raw=-vf scale=in_w:in_h
+
+ffmpeg:
+  h264: "-codec:v h264_vaapi -g:v 25 -keyint_min:v 25 -force_key_frames:v expr:gte(t\\,n_forced*1) -preset:v fast -profile:v main"
+
+api:
+  listen: :1984
+
+webrtc:
+  listen: :8555
+
+rtsp:
+  listen: :8554

@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NVR Gallery</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0e0f11; --bg2: #16181c; --bg3: #1e2126;
+    --border: rgba(255,255,255,0.07); --border2: rgba(255,255,255,0.12);
+    --text: #e8eaed; --text2: #8b9098; --text3: #5a6070;
+    --accent: #3b82f6; --accent2: #1d4ed8; --green: #22c55e; --red: #ef4444; --amber: #f59e0b;
+  }
+  body { font-family: 'SF Mono','Fira Code',monospace; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 13px; }
+
+  /* Header */
+  header { position: sticky; top: 0; z-index: 100; background: rgba(14,15,17,0.92); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 0 24px; height: 52px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
+  .logo-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .header-meta { color: var(--text3); font-size: 11px; }
+  .live-badge { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 3px; background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3); color: var(--red); font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: pulse 1s infinite; }
+
+  /* Tabs */
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); background: var(--bg2); }
+  .tab-btn { padding: 10px 20px; background: none; border: none; color: var(--text3); cursor: pointer; font-family: inherit; font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all 0.15s; }
+  .tab-btn:hover { color: var(--text2); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Sidebar */
+  .sidebar { position: fixed; left: 0; top: 105px; bottom: 0; width: 220px; background: var(--bg2); border-right: 1px solid var(--border); overflow-y: auto; padding: 16px 0; }
+  .sidebar-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); padding: 0 16px 8px; }
+  .cam-btn { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 16px; background: none; border: none; color: var(--text2); cursor: pointer; font-family: inherit; font-size: 12px; text-align: left; transition: all 0.15s; }
+  .cam-btn:hover { background: var(--bg3); color: var(--text); }
+  .cam-btn.active { background: rgba(59,130,246,0.12); color: var(--accent); }
+  .cam-icon { width: 20px; height: 20px; border-radius: 4px; background: var(--bg3); border: 1px solid var(--border2); display: flex; align-items: center; justify-content: center; font-size: 10px; }
+  .date-tree { padding: 0 8px; }
+  .date-btn { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; background: none; border: none; color: var(--text2); cursor: pointer; font-family: inherit; font-size: 11px; text-align: left; border-radius: 4px; transition: all 0.15s; }
+  .date-btn:hover { background: var(--bg3); color: var(--text); }
+  .date-btn.active { background: rgba(59,130,246,0.1); color: var(--accent); }
+  .date-btn .arrow { font-size: 9px; color: var(--text3); }
+  .date-children { margin-left: 12px; display: none; }
+  .date-children.visible { display: block; }
+
+  /* Main */
+  .main { margin-left: 220px; padding: 24px; }
+  .toolbar { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .filter-group { display: flex; border: 1px solid var(--border2); border-radius: 6px; overflow: hidden; }
+  .filter-btn { padding: 6px 14px; background: none; border: none; color: var(--text2); cursor: pointer; font-family: inherit; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; transition: all 0.15s; border-right: 1px solid var(--border); }
+  .filter-btn:last-child { border-right: none; }
+  .filter-btn:hover { background: var(--bg3); color: var(--text); }
+  .filter-btn.active { background: var(--accent2); color: #fff; }
+  .sort-select { padding: 6px 10px; background: var(--bg2); border: 1px solid var(--border2); border-radius: 6px; color: var(--text2); font-family: inherit; font-size: 11px; cursor: pointer; outline: none; }
+  .count-badge { margin-left: auto; padding: 4px 10px; background: var(--bg3); border: 1px solid var(--border); border-radius: 4px; color: var(--text3); font-size: 11px; }
+
+  /* Today summary */
+  .today-summary { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .summary-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 120px; }
+  .summary-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); }
+  .summary-value { font-size: 20px; color: var(--text); font-weight: 600; }
+  .summary-sub { font-size: 10px; color: var(--text3); }
+
+  /* Time group headers */
+  .time-group { margin-bottom: 24px; }
+  .time-group-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .time-group-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); }
+  .time-group-line { flex: 1; height: 1px; background: var(--border); }
+  .time-group-count { font-size: 10px; color: var(--text3); }
+
+  /* Grid */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px,1fr)); gap: 16px; }
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; cursor: pointer; transition: all 0.2s; }
+  .card:hover { border-color: var(--border2); transform: translateY(-2px); }
+  .card-media { width: 100%; aspect-ratio: 16/9; background: var(--bg3); position: relative; overflow: hidden; }
+  .card-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card-overlay { position: absolute; inset: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 0.2s; }
+  .card:hover .card-overlay { opacity: 1; }
+  .play-btn { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.15); border: 1.5px solid rgba(255,255,255,0.4); display: flex; align-items: center; justify-content: center; }
+  .play-btn svg { width: 18px; height: 18px; fill: white; margin-left: 2px; }
+  .type-badge { position: absolute; top: 8px; left: 8px; padding: 2px 7px; border-radius: 3px; font-size: 9px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
+  .type-badge.video { background: rgba(59,130,246,0.85); color: #fff; }
+  .type-badge.image { background: rgba(34,197,94,0.85); color: #fff; }
+  .card-info { padding: 10px 12px; }
+  .card-name { font-size: 11px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+  .card-meta { display: flex; justify-content: space-between; font-size: 10px; color: var(--text3); }
+  .thumb-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: var(--text3); }
+  .thumb-placeholder svg { width: 28px; height: 28px; opacity: 0.25; }
+
+  /* Pagination */
+  .pagination { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 24px; flex-wrap: wrap; }
+  .page-btn { padding: 6px 12px; background: var(--bg2); border: 1px solid var(--border2); border-radius: 4px; color: var(--text2); cursor: pointer; font-family: inherit; font-size: 11px; transition: all 0.15s; }
+  .page-btn:hover { background: var(--bg3); color: var(--text); }
+  .page-btn.active { background: var(--accent2); color: #fff; border-color: var(--accent2); }
+  .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .page-info { font-size: 11px; color: var(--text3); padding: 0 8px; }
+
+  /* Live view */
+  .live-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 24px; }
+  .live-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .live-card-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+  .live-card-title { font-size: 12px; color: var(--text); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; display: flex; align-items: center; gap: 8px; }
+  .live-status { font-size: 10px; color: var(--text3); }
+  .live-status.connected { color: var(--green); }
+  .live-status.error { color: var(--red); }
+  .stream-container { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; }
+  .stream-container video { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .stream-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text3); font-size: 12px; }
+  .stream-overlay.hidden { display: none; }
+  .stream-controls { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+  .stream-btn { background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; color: #fff; cursor: pointer; padding: 4px 8px; font-size: 10px; font-family: inherit; transition: all 0.15s; }
+  .stream-btn:hover { background: rgba(0,0,0,0.8); }
+  .stream-timestamp { position: absolute; bottom: 8px; left: 8px; background: rgba(0,0,0,0.6); color: #fff; font-size: 10px; padding: 3px 8px; border-radius: 3px; font-family: monospace; letter-spacing: 0.05em; }
+  .connect-btn { padding: 8px 20px; background: var(--accent2); border: none; border-radius: 6px; color: #fff; cursor: pointer; font-family: inherit; font-size: 12px; transition: all 0.15s; }
+  .connect-btn:hover { background: var(--accent); }
+  .stream-info { padding: 10px 16px; display: flex; gap: 16px; border-top: 1px solid var(--border); }
+  .stream-stat { font-size: 10px; color: var(--text3); }
+  .stream-stat span { color: var(--text2); }
+
+  /* Stats */
+  .stats-main { margin-left: 0; padding: 24px; }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px,1fr)); gap: 16px; margin-bottom: 32px; }
+  .stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; }
+  .stat-card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text3); margin-bottom: 8px; }
+  .stat-card-value { font-size: 24px; font-weight: 600; color: var(--text); }
+  .stat-card-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .chart-section { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin-bottom: 20px; }
+  .chart-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin-bottom: 16px; }
+  .bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 120px; }
+  .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+  .bar { width: 100%; border-radius: 2px 2px 0 0; min-height: 2px; transition: height 0.3s; cursor: default; position: relative; }
+  .bar:hover::after { content: attr(data-tip); position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--border2); color: var(--text); font-size: 10px; padding: 3px 6px; border-radius: 3px; white-space: nowrap; pointer-events: none; margin-bottom: 4px; }
+  .bar-label { font-size: 8px; color: var(--text3); white-space: nowrap; transform: rotate(-45deg); }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 1000; display: none; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg2); border: 1px solid var(--border2); border-radius: 10px; max-width: 90vw; max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; width: 960px; }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; gap: 12px; }
+  .modal-title { font-size: 12px; color: var(--text2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .modal-actions { display: flex; gap: 8px; flex-shrink: 0; }
+  .modal-btn { background: none; border: 1px solid var(--border2); border-radius: 4px; color: var(--text2); cursor: pointer; padding: 4px 10px; font-family: inherit; font-size: 11px; transition: all 0.15s; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .modal-btn:hover { background: var(--bg3); color: var(--text); }
+  .modal-body { flex: 1; overflow: hidden; background: #000; display: flex; align-items: center; justify-content: center; min-height: 300px; max-height: calc(90vh - 100px); }
+  .modal-body video { max-width: 100%; max-height: 100%; outline: none; }
+  .modal-body img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+  .bookmark-btn { position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.5); border: none; cursor: pointer; padding: 4px; border-radius: 4px; line-height: 1; font-size: 16px; transition: all 0.15s; z-index: 2; }
+  .bookmark-btn:hover { background: rgba(0,0,0,0.8); }
+  .bookmark-btn.bookmarked { color: #f59e0b; }
+  .bookmark-btn:not(.bookmarked) { color: rgba(255,255,255,0.5); }
+  .day-detail { background: var(--bg2); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-top: 12px; }
+  .day-detail h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text3); margin-bottom: 12px; }
+  .day-detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px,1fr)); gap: 8px; }
+  .day-stat { background: var(--bg3); border-radius: 6px; padding: 10px 12px; }
+  .day-stat-label { font-size: 10px; color: var(--text3); margin-bottom: 4px; }
+  .day-stat-value { font-size: 16px; font-weight: 600; color: var(--text); }
+  .bar.selected { outline: 2px solid var(--text); outline-offset: 2px; }
+  .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 80px 24px; color: var(--text3); text-align: center; gap: 12px; grid-column: 1/-1; }
+  .empty-state h3 { font-size: 14px; color: var(--text2); }
+  .empty-state p { font-size: 12px; max-width: 300px; line-height: 1.6; }
+  .loading { display: flex; align-items: center; justify-content: center; padding: 60px; color: var(--text3); gap: 10px; font-size: 12px; grid-column: 1/-1; }
+  .spinner { width: 16px; height: 16px; border: 2px solid var(--border2); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .path-bar { font-size: 11px; color: var(--text3); margin-bottom: 16px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><div class="logo-dot"></div>NVR // Gallery</div>
+  <div class="header-right">
+    <div class="live-badge"><div class="live-dot"></div>Live</div>
+    <div class="header-meta" id="header-count">loading...</div>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('recordings')">Recordings</button>
+  <button class="tab-btn" onclick="switchTab('live')">Live View</button>
+  <button class="tab-btn" onclick="switchTab('stats')">Stats</button>
+</div>
+
+<!-- RECORDINGS TAB -->
+<div class="tab-panel active" id="tab-recordings">
+  <nav class="sidebar">
+    <div style="margin-bottom:8px;">
+      <div class="sidebar-label">Cameras</div>
+      <button class="cam-btn active" data-cam="all" onclick="selectCamera('all')"><div class="cam-icon">⊞</div>All cameras</button>
+      <button class="cam-btn" data-cam="Front" onclick="selectCamera('Front')"><div class="cam-icon">↑</div>Front Lawn</button>
+      <button class="cam-btn" data-cam="Rear" onclick="selectCamera('Rear')"><div class="cam-icon">↓</div>Backyard</button>
+    </div>
+    <div>
+      <div class="sidebar-label">By date</div>
+      <div class="date-tree" id="date-tree"><div style="padding:8px;color:var(--text3);font-size:11px;">Loading...</div></div>
+    </div>
+  </nav>
+  <main class="main">
+    <div class="toolbar">
+      <div class="filter-group">
+        <button class="filter-btn active" data-type="all" onclick="setFilter('all')">All</button>
+        <button class="filter-btn" data-type="video" onclick="setFilter('video')">Video</button>
+        <button class="filter-btn" data-type="image" onclick="setFilter('image')">Images</button>
+        <button class="filter-btn" data-type="bookmarked" onclick="setFilter('bookmarked')">★ Saved</button>
+      </div>
+      <select class="sort-select" onchange="setSort(this.value)">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+      </select>
+      <select class="sort-select" onchange="setPageSize(+this.value)">
+        <option value="48">48 per page</option>
+        <option value="96">96 per page</option>
+        <option value="192">192 per page</option>
+        <option value="9999">All</option>
+      </select>
+      <div class="count-badge" id="count-badge">0 files</div>
+    </div>
+    <div class="path-bar" id="path-bar">NVR // all cameras</div>
+    <div id="today-summary"></div>
+    <div id="grid-container"></div>
+    <div class="pagination" id="pagination"></div>
+  </main>
+</div>
+
+<!-- LIVE TAB -->
+<div class="tab-panel" id="tab-live">
+  <div class="live-grid">
+    <div class="live-card" id="card-front">
+      <div class="live-card-header">
+        <div class="live-card-title"><div class="logo-dot"></div>Front Lawn</div>
+        <div class="live-status" id="status-front">idle</div>
+      </div>
+      <div class="stream-container">
+        <video id="video-front" autoplay muted playsinline controls></video>
+        <div class="stream-overlay" id="overlay-front">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M8 6V4h8v2"/></svg>
+          <div>Click to start stream</div>
+          <button class="connect-btn" onclick="startStream('front')">Connect</button>
+        </div>
+        <div class="stream-controls" id="controls-front" style="display:none;">
+          <button class="stream-btn" onclick="toggleFullscreen('front')">⛶ Fullscreen</button>
+        </div>
+        <div class="stream-timestamp" id="ts-front"></div>
+      </div>
+      <div class="stream-info">
+        <div class="stream-stat">IP: <span>192.168.50.125</span></div>
+        <div class="stream-stat">Codec: <span>H.265</span></div>
+        <div class="stream-stat">Res: <span>2560×1920</span></div>
+      </div>
+    </div>
+    <div class="live-card" id="card-rear">
+      <div class="live-card-header">
+        <div class="live-card-title"><div class="logo-dot"></div>Backyard</div>
+        <div class="live-status" id="status-rear">idle</div>
+      </div>
+      <div class="stream-container">
+        <video id="video-rear" autoplay muted playsinline controls></video>
+        <div class="stream-overlay" id="overlay-rear">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.3"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M8 6V4h8v2"/></svg>
+          <div>Click to start stream</div>
+          <button class="connect-btn" onclick="startStream('rear')">Connect</button>
+        </div>
+        <div class="stream-controls" id="controls-rear" style="display:none;">
+          <button class="stream-btn" onclick="toggleFullscreen('rear')">⛶ Fullscreen</button>
+        </div>
+        <div class="stream-timestamp" id="ts-rear"></div>
+      </div>
+      <div class="stream-info">
+        <div class="stream-stat">IP: <span>192.168.50.246</span></div>
+        <div class="stream-stat">Codec: <span>H.265</span></div>
+        <div class="stream-stat">Res: <span>2560×1920</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STATS TAB -->
+<div class="tab-panel" id="tab-stats">
+  <div class="stats-main">
+    <div class="stats-grid" id="stats-cards"></div>
+    <div class="chart-section">
+      <div class="chart-title">Recordings per day — last 30 days</div>
+      <div class="bar-chart" id="bar-chart"></div>
+    </div>
+    <div id="day-detail-panel" style="margin-bottom:20px;"></div>
+    <div class="chart-section">
+      <div class="chart-title">Storage by camera</div>
+      <div id="storage-bars"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title"></div>
+      <div class="modal-actions">
+        <button class="modal-btn" id="modal-prev" onclick="navigateModal(-1)">← Prev</button>
+        <button class="modal-btn" id="modal-next" onclick="navigateModal(1)">Next →</button>
+        <a class="modal-btn" id="modal-download" download>↓ Download</a>
+        <button class="modal-btn" onclick="closeModalBtn()">✕ Close</button>
+      </div>
+    </div>
+    <div class="modal-body" id="modal-body"></div>
+  </div>
+</div>
+
+<script>
+// ─── Constants ───────────────────────────────────────────────────
+const BASE = '/media';
+const CAM_NAMES = { 'Front': 'Front Lawn', 'Rear': 'Backyard' };
+const CAM_DIRS = ['Front', 'Rear'];
+const VIDEO_EXT = ['mp4','avi','mov','mkv'];
+const IMAGE_EXT = ['jpg','jpeg','png','gif','bmp'];
+let PAGE_SIZE = 48;
+const TIME_GROUPS = [
+  { label: 'Night', start: 0,  end: 6  },
+  { label: 'Morning', start: 6,  end: 12 },
+  { label: 'Afternoon', start: 12, end: 18 },
+  { label: 'Evening', start: 18, end: 24 },
+];
+
+function isVideo(n){ return VIDEO_EXT.some(e=>n.toLowerCase().endsWith('.'+e)); }
+function isImage(n){ return IMAGE_EXT.some(e=>n.toLowerCase().endsWith('.'+e)); }
+function fmtSize(b){ if(!b) return '—'; if(b<1024) return b+'B'; if(b<1048576) return (b/1024).toFixed(1)+'KB'; if(b<1073741824) return (b/1048576).toFixed(1)+'MB'; return (b/1073741824).toFixed(2)+'GB'; }
+function fmtSizeTotal(b){ if(!b) return '0 B'; if(b<1048576) return (b/1024).toFixed(0)+' KB'; if(b<1073741824) return (b/1048576).toFixed(1)+' MB'; return (b/1073741824).toFixed(2)+' GB'; }
+function getHour(name){ const m=name.match(/(\d{2})(\d{2})(\d{2})\./); return m?parseInt(m[1]):0; }
+function getTime12(name){
+  const m=name.match(/(\d{2})(\d{2})(\d{2})\./);
+  if(!m) return '';
+  let h=parseInt(m[1]), min=m[2], s=m[3];
+  const ampm = h>=12?'PM':'AM';
+  h = h%12||12;
+  return h+':'+min+':'+s+' '+ampm;
+}
+function getTimeGroup(name){ const h=getHour(name); return TIME_GROUPS.find(g=>h>=g.start&&h<g.end)||TIME_GROUPS[0]; }
+
+// ─── State ───────────────────────────────────────────────────────
+let state = { camera:'all', filter:'all', sort:'newest', dateFilter:null, allFiles:[], page:1 };
+let bookmarks = JSON.parse(localStorage.getItem('nvr_bookmarks')||'{}');
+
+function toggleBookmark(e, path) {
+  e.stopPropagation();
+  if (bookmarks[path]) delete bookmarks[path];
+  else bookmarks[path] = true;
+  localStorage.setItem('nvr_bookmarks', JSON.stringify(bookmarks));
+  const btn = document.querySelector(`.bookmark-btn[data-path="${CSS.escape(path)}"]`);
+  if (btn) {
+    btn.classList.toggle('bookmarked', !!bookmarks[path]);
+    btn.title = bookmarks[path] ? 'Remove bookmark' : 'Bookmark';
+  }
+  if (state.filter === 'bookmarked') render();
+}
+
+function setPageSize(n) { PAGE_SIZE = n; state.page = 1; render(); }
+let modalFiles = [];
+let modalIdx = 0;
+
+// ─── Tab switching ───────────────────────────────────────────────
+function switchTab(name) {
+  const tabs = ['recordings','live','stats'];
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active', tabs[i]===name));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p.id==='tab-'+name));
+  if (name==='stats') renderStats();
+}
+
+// ─── Live streaming ──────────────────────────────────────────────
+const pcs = {};
+const wsMap = {};
+const reconnectTimers = {};
+const tsTimers = {};
+
+function startStream(cam, isReconnect=false) {
+  const videoEl = document.getElementById('video-'+cam);
+  const overlay = document.getElementById('overlay-'+cam);
+  const status = document.getElementById('status-'+cam);
+  const controls = document.getElementById('controls-'+cam);
+
+  if (pcs[cam]) { try { pcs[cam].close(); } catch(e){} delete pcs[cam]; }
+  if (wsMap[cam]) { try { wsMap[cam].close(); } catch(e){} delete wsMap[cam]; }
+  clearTimeout(reconnectTimers[cam]);
+
+  if (!isReconnect) {
+    status.textContent = 'connecting...';
+    status.className = 'live-status';
+  }
+
+  const pc = new RTCPeerConnection({
+    bundlePolicy: 'max-bundle',
+    iceServers: [{ urls: ['stun:stun.l.google.com:19302'] }],
+    sdpSemantics: 'unified-plan'
+  });
+  pcs[cam] = pc;
+
+  pc.addTransceiver('video', { direction: 'recvonly' });
+  pc.addTransceiver('audio', { direction: 'recvonly' });
+
+  pc.ontrack = e => {
+    videoEl.srcObject = e.streams[0];
+    overlay.classList.add('hidden');
+    controls.style.display = 'flex';
+    status.textContent = 'live';
+    status.className = 'live-status connected';
+    startTimestamp(cam);
+  };
+
+  pc.oniceconnectionstatechange = () => {
+    if (pc.iceConnectionState === 'disconnected' || pc.iceConnectionState === 'failed') {
+      status.textContent = 'reconnecting...';
+      status.className = 'live-status';
+      stopTimestamp(cam);
+      reconnectTimers[cam] = setTimeout(() => startStream(cam, true), 3000);
+    }
+  };
+
+  const wsProto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const ws = new WebSocket(wsProto + '://' + location.host + '/api/ws?src=' + cam + '&video=h264&audio=opus');
+  wsMap[cam] = ws;
+
+  ws.onopen = async () => {
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    ws.send(JSON.stringify({ type: 'webrtc/offer', value: offer.sdp }));
+  };
+
+  ws.onmessage = async e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'webrtc/answer') {
+      await pc.setRemoteDescription({ type: 'answer', sdp: msg.value });
+    } else if (msg.type === 'webrtc/candidate') {
+      await pc.addIceCandidate({ candidate: msg.value, sdpMid: '0' });
+    }
+  };
+
+  pc.onicecandidate = e => {
+    if (e.candidate && ws.readyState === WebSocket.OPEN)
+      ws.send(JSON.stringify({ type: 'webrtc/candidate', value: e.candidate.candidate }));
+  };
+
+  ws.onerror = () => {
+    status.textContent = 'reconnecting...';
+    status.className = 'live-status';
+    stopTimestamp(cam);
+    reconnectTimers[cam] = setTimeout(() => startStream(cam, true), 5000);
+  };
+
+  ws.onclose = () => {
+    if (status.textContent === 'connecting...' || status.textContent === 'live') {
+      status.textContent = 'reconnecting...';
+      status.className = 'live-status';
+      stopTimestamp(cam);
+      reconnectTimers[cam] = setTimeout(() => startStream(cam, true), 5000);
+    }
+  };
+}
+
+function toggleFullscreen(cam) {
+  const container = document.getElementById('video-'+cam).parentElement;
+  if (!document.fullscreenElement) {
+    container.requestFullscreen().catch(()=>{});
+  } else {
+    document.exitFullscreen();
+  }
+}
+
+function startTimestamp(cam) {
+  stopTimestamp(cam);
+  const el = document.getElementById('ts-'+cam);
+  const update = () => {
+    el.textContent = new Date().toLocaleTimeString();
+  };
+  update();
+  tsTimers[cam] = setInterval(update, 1000);
+}
+
+function stopTimestamp(cam) {
+  clearInterval(tsTimers[cam]);
+  const el = document.getElementById('ts-'+cam);
+  if (el) el.textContent = '';
+}
+
+// ─── Recordings ──────────────────────────────────────────────────
+const thumbCache = {};
+const thumbQueue = [];
+let thumbWorkers = 0;
+const MAX_WORKERS = 3;
+let thumbObserver;
+
+function initThumbObserver() {
+  thumbObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (!entry.isIntersecting) return;
+      const card = entry.target;
+      const path = card.dataset.needsThumb;
+      if (!path) return;
+      thumbObserver.unobserve(card);
+      delete card.dataset.needsThumb;
+      if (thumbCache[path]) { applyThumb(path, thumbCache[path]); return; }
+      thumbQueue.push(path);
+      drainQueue();
+    });
+  }, { rootMargin: '300px' });
+}
+
+function applyThumb(path, url) {
+  document.querySelectorAll(`img[data-thumb-path="${CSS.escape(path)}"]`).forEach(img => {
+    img.src = url;
+    img.style.display = 'block';
+    const ph = img.nextElementSibling;
+    if (ph && ph.classList.contains('thumb-placeholder')) ph.style.display = 'none';
+  });
+}
+
+function drainQueue() {
+  while (thumbWorkers < MAX_WORKERS && thumbQueue.length > 0) {
+    const path = thumbQueue.shift();
+    if (thumbCache[path]) { applyThumb(path, thumbCache[path]); continue; }
+    thumbWorkers++;
+    generateThumb(path).then(url => {
+      thumbWorkers--;
+      if (url) { thumbCache[path] = url; applyThumb(path, url); }
+      drainQueue();
+    });
+  }
+}
+
+function generateThumb(path) {
+  return new Promise(resolve => {
+    const video = document.createElement('video');
+    video.crossOrigin = 'anonymous';
+    video.muted = true;
+    video.preload = 'metadata';
+    video.playsInline = true;
+    let done = false;
+    const finish = url => { if(done) return; done=true; video.src=''; resolve(url); };
+    video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(1, video.duration*0.05||0); }, {once:true});
+    video.addEventListener('seeked', () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width=320; c.height=180;
+        c.getContext('2d').drawImage(video,0,0,320,180);
+        finish(c.toDataURL('image/jpeg', 0.75));
+      } catch(e){ finish(null); }
+    }, {once:true});
+    video.addEventListener('error', ()=>finish(null), {once:true});
+    setTimeout(()=>finish(null), 10000);
+    video.src = path;
+  });
+}
+
+async function fetchDir(path) {
+  const url = path.endsWith('/') ? path : path+'/';
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return [];
+    const text = await r.text();
+    try {
+      const data = JSON.parse(text);
+      return Array.isArray(data) ? data.map(i=>({name:i.name, type:i.type==='directory'?'directory':'file', size:i.size||0, mtime:i.mtime})) : [];
+    } catch {
+      const items=[], re=/href="([^"?#]+)"/g; let m;
+      while((m=re.exec(text))!==null){
+        const n=m[1];
+        if(n==='../'||n==='./'||n.startsWith('http')) continue;
+        const clean=n.replace(/\/$/,'').split('/').pop();
+        if(clean) items.push({name:clean, type:n.endsWith('/')?'directory':'file', size:0});
+      }
+      return items;
+    }
+  } catch { return []; }
+}
+
+async function scanCamera(cam) {
+  const files=[];
+  for(const y of (await fetchDir(BASE+'/'+cam+'/')).filter(x=>x.type==='directory'))
+    for(const mo of (await fetchDir(BASE+'/'+cam+'/'+y.name+'/')).filter(x=>x.type==='directory'))
+      for(const d of (await fetchDir(BASE+'/'+cam+'/'+y.name+'/'+mo.name+'/')).filter(x=>x.type==='directory'))
+        for(const f of (await fetchDir(BASE+'/'+cam+'/'+y.name+'/'+mo.name+'/'+d.name+'/')).filter(x=>x.type==='file'))
+          if(isVideo(f.name)||isImage(f.name))
+            files.push({name:f.name, path:BASE+'/'+cam+'/'+y.name+'/'+mo.name+'/'+d.name+'/'+f.name, camera:cam, year:y.name, month:mo.name, day:d.name, date:y.name+'-'+mo.name+'-'+d.name, type:isVideo(f.name)?'video':'image', size:f.size||0});
+  return files;
+}
+
+async function loadAllFiles() {
+  document.getElementById('grid-container').innerHTML='<div class="grid"><div class="loading"><div class="spinner"></div>Scanning storage...</div></div>';
+  let all=[];
+  for(const cam of CAM_DIRS) all=all.concat(await scanCamera(cam));
+  state.allFiles=all;
+  state.page=1;
+  buildDateTree(all);
+  render();
+}
+
+function buildDateTree(files) {
+  const tree={};
+  for(const f of files){
+    if(!tree[f.year]) tree[f.year]={};
+    if(!tree[f.year][f.month]) tree[f.year][f.month]=new Set();
+    tree[f.year][f.month].add(f.day);
+  }
+  const el=document.getElementById('date-tree');
+  if(!Object.keys(tree).length){ el.innerHTML='<div style="padding:8px;color:var(--text3);font-size:11px;">No files</div>'; return; }
+  let html='';
+  for(const yr of Object.keys(tree).sort().reverse()){
+    html+=`<div><button class="date-btn" onclick="toggleNode(this,'yr-${yr}')"><span class="arrow">▶</span>${yr}</button><div class="date-children visible" id="yr-${yr}">`;
+    for(const mo of Object.keys(tree[yr]).sort().reverse()){
+      const moName=new Date(yr+'-'+mo+'-01').toLocaleString('default',{month:'short'});
+      html+=`<button class="date-btn" onclick="toggleNode(this,'mo-${yr}-${mo}')"><span class="arrow">▶</span>${moName}</button><div class="date-children visible" id="mo-${yr}-${mo}">`;
+      for(const day of Array.from(tree[yr][mo]).sort().reverse())
+        html+=`<button class="date-btn" style="padding-left:20px;" onclick="filterDate('${yr}','${mo}','${day}',this)">${yr}-${mo}-${day}</button>`;
+      html+=`</div>`;
+    }
+    html+=`</div></div>`;
+  }
+  el.innerHTML=html;
+}
+
+function toggleNode(btn,id){ const el=document.getElementById(id); if(el) el.classList.toggle('visible'); }
+function filterDate(yr,mo,day,btn){ state.dateFilter={year:yr,month:mo,day:day}; state.page=1; document.querySelectorAll('.date-btn').forEach(b=>b.classList.remove('active')); btn.classList.add('active'); render(); }
+function selectCamera(cam){ state.camera=cam; state.dateFilter=null; state.page=1; document.querySelectorAll('.cam-btn').forEach(b=>b.classList.toggle('active',b.dataset.cam===cam)); document.querySelectorAll('.date-btn').forEach(b=>b.classList.remove('active')); render(); }
+function setFilter(type){ state.filter=type; state.page=1; document.querySelectorAll('.filter-btn').forEach(b=>b.classList.toggle('active',b.dataset.type===type)); render(); }
+function setSort(val){ state.sort=val; state.page=1; render(); }
+function setPage(p){ state.page=p; render(); window.scrollTo(0,0); }
+
+function todayKey() {
+  const n=new Date();
+  return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
+}
+
+function renderTodaySummary(files) {
+  const today = todayKey();
+  const [yr,mo,dy] = today.split('-');
+  const todayFiles = files.filter(f=>f.year===yr&&f.month===mo&&f.day===dy);
+  if (!todayFiles.length) { document.getElementById('today-summary').innerHTML=''; return; }
+  const videos = todayFiles.filter(f=>f.type==='video');
+  const images = todayFiles.filter(f=>f.type==='image');
+  const totalSize = todayFiles.reduce((s,f)=>s+(f.size||0),0);
+  document.getElementById('today-summary').innerHTML=`
+    <div class="today-summary">
+      <div class="summary-card"><div class="summary-label">Today</div><div class="summary-value">${todayFiles.length}</div><div class="summary-sub">total files</div></div>
+      <div class="summary-card"><div class="summary-label">Videos</div><div class="summary-value">${videos.length}</div><div class="summary-sub">${fmtSizeTotal(videos.reduce((s,f)=>s+(f.size||0),0))}</div></div>
+      <div class="summary-card"><div class="summary-label">Images</div><div class="summary-value">${images.length}</div><div class="summary-sub">${fmtSizeTotal(images.reduce((s,f)=>s+(f.size||0),0))}</div></div>
+      ${totalSize?`<div class="summary-card"><div class="summary-label">Total Size</div><div class="summary-value">${fmtSizeTotal(totalSize)}</div><div class="summary-sub">today</div></div>`:''}
+    </div>`;
+}
+
+function render(){
+  let files=state.allFiles;
+  if(state.camera!=='all') files=files.filter(f=>f.camera===state.camera);
+  if(state.dateFilter) files=files.filter(f=>f.year===state.dateFilter.year&&f.month===state.dateFilter.month&&f.day===state.dateFilter.day);
+  if(state.filter==='bookmarked') files=files.filter(f=>bookmarks[f.path]);
+  else if(state.filter!=='all') files=files.filter(f=>f.type===state.filter);
+  if(state.sort==='newest') files=files.slice().sort((a,b)=>b.name.localeCompare(a.name));
+  else files=files.slice().sort((a,b)=>a.name.localeCompare(b.name));
+
+  modalFiles = files;
+
+  document.getElementById('count-badge').textContent=files.length+' file'+(files.length!==1?'s':'');
+  document.getElementById('header-count').textContent=files.length+' files';
+
+  // Today summary only on unfiltered all-camera view
+  if (!state.dateFilter && state.camera==='all' && state.filter==='all') {
+    renderTodaySummary(state.allFiles);
+  } else {
+    document.getElementById('today-summary').innerHTML='';
+  }
+
+  if(!files.length){
+    document.getElementById('grid-container').innerHTML=`<div class="grid"><div class="empty-state"><h3>No files found</h3><p>Try a different filter or wait for cameras to upload.</p></div></div>`;
+    document.getElementById('pagination').innerHTML='';
+    return;
+  }
+
+  // Pagination
+  const totalPages = Math.ceil(files.length / PAGE_SIZE);
+  const page = Math.min(state.page, totalPages);
+  const pageFiles = files.slice((page-1)*PAGE_SIZE, page*PAGE_SIZE);
+
+  // Group by time of day
+  const groups = {};
+  for(const f of pageFiles){
+    const g = getTimeGroup(f.name).label;
+    if(!groups[g]) groups[g]=[];
+    groups[g].push(f);
+  }
+  const groupOrder = ['Morning','Afternoon','Evening','Night'];
+
+  let html='';
+  for(const gName of groupOrder){
+    if(!groups[gName]) continue;
+    const g = groups[gName];
+    html+=`<div class="time-group">
+      <div class="time-group-header">
+        <div class="time-group-label">${gName}</div>
+        <div class="time-group-line"></div>
+        <div class="time-group-count">${g.length} file${g.length!==1?'s':''}</div>
+      </div>
+      <div class="grid">`;
+    for(const f of g){
+      const globalIdx = files.indexOf(f);
+      html+=`<div class="card" onclick="openModal(${globalIdx})" ${f.type==='video'&&!thumbCache[f.path]?`data-needs-thumb="${f.path}"`:''}>
+        <div class="card-media">
+          ${f.type==='image'
+            ?`<img src="${f.path}" loading="lazy">`
+            :`<img data-thumb-path="${f.path}" ${thumbCache[f.path]?`src="${thumbCache[f.path]}" style="width:100%;height:100%;object-fit:cover;display:block"`:'style="display:none"'}><div class="thumb-placeholder" style="display:${thumbCache[f.path]?'none':'flex'}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" width="28" height="28"><polygon points="5,3 19,12 5,21"/></svg></div>`
+          }
+          <div class="card-overlay"><div class="play-btn"><svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg></div></div>
+          <div class="type-badge ${f.type}">${f.type==='video'?'MP4':'IMG'}</div>
+          <button class="bookmark-btn ${bookmarks[f.path]?'bookmarked':''}" data-path="${f.path}" onclick="toggleBookmark(event,'${f.path}')" title="${bookmarks[f.path]?'Remove bookmark':'Bookmark'}">${bookmarks[f.path]?'★':'☆'}</button>
+        </div>
+        <div class="card-info">
+          <div class="card-name">${f.name}</div>
+          <div class="card-meta"><span>${CAM_NAMES[f.camera]||f.camera}</span><span>${f.size?fmtSize(f.size):'—'}</span><span>${f.date}</span></div>
+          <div class="card-meta" style="margin-top:2px;"><span style="color:var(--text2);">${getTime12(f.name)}</span></div>
+        </div>
+      </div>`;
+    }
+    html+=`</div></div>`;
+  }
+  document.getElementById('grid-container').innerHTML=html;
+
+  // Observe video thumbs for lazy loading — observe the card, not the hidden img
+  if(!thumbObserver) initThumbObserver();
+  document.querySelectorAll('.card[data-needs-thumb]').forEach(card=>{
+    thumbObserver.observe(card);
+  });
+
+  // Render pagination
+  renderPagination(page, totalPages);
+}
+
+function renderPagination(page, total){
+  if(total<=1){ document.getElementById('pagination').innerHTML=''; return; }
+  let html=`<button class="page-btn" onclick="setPage(${page-1})" ${page===1?'disabled':''}>← Prev</button>`;
+  const range=[];
+  for(let i=1;i<=total;i++){
+    if(i===1||i===total||Math.abs(i-page)<=2) range.push(i);
+    else if(range[range.length-1]!=='...') range.push('...');
+  }
+  for(const r of range){
+    if(r==='...') html+=`<span class="page-info">...</span>`;
+    else html+=`<button class="page-btn ${r===page?'active':''}" onclick="setPage(${r})">${r}</button>`;
+  }
+  html+=`<button class="page-btn" onclick="setPage(${page+1})" ${page===total?'disabled':''}>Next →</button>`;
+  html+=`<span class="page-info">Page ${page} of ${total}</span>`;
+  document.getElementById('pagination').innerHTML=html;
+}
+
+// ─── Modal with navigation ───────────────────────────────────────
+function openModal(idx){
+  modalIdx = idx;
+  showModalFile(modalFiles[idx], idx);
+  document.getElementById('modal').classList.add('open');
+}
+
+function showModalFile(f, idx){
+  document.getElementById('modal-title').textContent = f.name;
+  document.getElementById('modal-download').href = f.path;
+  document.getElementById('modal-download').download = f.name;
+  document.getElementById('modal-prev').disabled = idx===0;
+  document.getElementById('modal-next').disabled = idx===modalFiles.length-1;
+  const body=document.getElementById('modal-body');
+  body.innerHTML = f.type==='video'
+    ? `<video controls autoplay preload="metadata" src="${f.path}"></video>`
+    : `<img src="${f.path}" alt="${f.name}">`;
+}
+
+function navigateModal(dir){
+  const newIdx = modalIdx + dir;
+  if(newIdx<0||newIdx>=modalFiles.length) return;
+  modalIdx = newIdx;
+  showModalFile(modalFiles[modalIdx], modalIdx);
+}
+
+function closeModal(e){ if(e.target===document.getElementById('modal')) closeModalBtn(); }
+function closeModalBtn(){ document.getElementById('modal').classList.remove('open'); document.getElementById('modal-body').innerHTML=''; }
+document.addEventListener('keydown', e=>{
+  if(!document.getElementById('modal').classList.contains('open')) return;
+  if(e.key==='Escape') closeModalBtn();
+  if(e.key==='ArrowLeft') navigateModal(-1);
+  if(e.key==='ArrowRight') navigateModal(1);
+});
+
+// ─── Stats ───────────────────────────────────────────────────────
+function showDayDetail(date) {
+  const files = state.allFiles.filter(f=>f.date===date);
+  document.querySelectorAll('.bar').forEach(b=>b.classList.toggle('selected', b.dataset.date===date));
+  if(!files.length){
+    document.getElementById('day-detail-panel').innerHTML=`<div class="day-detail"><h4>${date} — No files</h4></div>`;
+    return;
+  }
+  const videos=files.filter(f=>f.type==='video');
+  const images=files.filter(f=>f.type==='image');
+  const totalSize=files.reduce((s,f)=>s+(f.size||0),0);
+  const frontFiles=files.filter(f=>f.camera==='Front');
+  const rearFiles=files.filter(f=>f.camera==='Rear');
+  const frontSize=frontFiles.reduce((s,f)=>s+(f.size||0),0);
+  const rearSize=rearFiles.reduce((s,f)=>s+(f.size||0),0);
+  const groups={};
+  for(const f of files){ const g=getTimeGroup(f.name).label; if(!groups[g]) groups[g]=0; groups[g]++; }
+  const groupStr=Object.entries(groups).map(([k,v])=>`${k}: ${v}`).join(' · ');
+  document.getElementById('day-detail-panel').innerHTML=`
+    <div class="day-detail">
+      <h4>${date} — ${files.length} file${files.length!==1?'s':''}</h4>
+      <div class="day-detail-grid">
+        <div class="day-stat"><div class="day-stat-label">Total Files</div><div class="day-stat-value">${files.length}</div></div>
+        <div class="day-stat"><div class="day-stat-label">Videos</div><div class="day-stat-value">${videos.length}</div></div>
+        <div class="day-stat"><div class="day-stat-label">Images</div><div class="day-stat-value">${images.length}</div></div>
+        <div class="day-stat"><div class="day-stat-label">Total Size</div><div class="day-stat-value">${fmtSizeTotal(totalSize)}</div></div>
+        <div class="day-stat"><div class="day-stat-label">Front Lawn</div><div class="day-stat-value">${frontFiles.length} · ${fmtSizeTotal(frontSize)}</div></div>
+        <div class="day-stat"><div class="day-stat-label">Backyard</div><div class="day-stat-value">${rearFiles.length} · ${fmtSizeTotal(rearSize)}</div></div>
+        <div class="day-stat" style="grid-column:1/-1"><div class="day-stat-label">By time of day</div><div class="day-stat-value" style="font-size:12px;">${groupStr||'—'}</div></div>
+      </div>
+    </div>`;
+}
+
+function renderStats(){
+  const files = state.allFiles;
+  if(!files.length){ document.getElementById('stats-cards').innerHTML='<div style="color:var(--text3);font-size:12px;">No data yet.</div>'; return; }
+
+  const totalSize = files.reduce((s,f)=>s+(f.size||0),0);
+  const frontFiles = files.filter(f=>f.camera==='Front');
+  const rearFiles = files.filter(f=>f.camera==='Rear');
+  const frontSize = frontFiles.reduce((s,f)=>s+(f.size||0),0);
+  const rearSize = rearFiles.reduce((s,f)=>s+(f.size||0),0);
+  const videos = files.filter(f=>f.type==='video');
+  const images = files.filter(f=>f.type==='image');
+
+  document.getElementById('stats-cards').innerHTML=`
+    <div class="stat-card"><div class="stat-card-label">Total Files</div><div class="stat-card-value">${files.length}</div><div class="stat-card-sub">${videos.length} videos, ${images.length} images</div></div>
+    <div class="stat-card"><div class="stat-card-label">Total Size</div><div class="stat-card-value">${fmtSizeTotal(totalSize)}</div><div class="stat-card-sub">across all cameras</div></div>
+    <div class="stat-card"><div class="stat-card-label">Front Camera</div><div class="stat-card-value">${frontFiles.length}</div><div class="stat-card-sub">${fmtSizeTotal(frontSize)}</div></div>
+    <div class="stat-card"><div class="stat-card-label">Rear Camera</div><div class="stat-card-value">${rearFiles.length}</div><div class="stat-card-sub">${fmtSizeTotal(rearSize)}</div></div>
+  `;
+
+  // Bar chart — last 30 days
+  const days={};
+  const now=new Date();
+  for(let i=29;i>=0;i--){
+    const d=new Date(now); d.setDate(d.getDate()-i);
+    const key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    days[key]=0;
+  }
+  for(const f of files){ if(days[f.date]!==undefined) days[f.date]++; }
+  const vals=Object.values(days);
+  const maxVal=Math.max(...vals,1);
+  const barChart=document.getElementById('bar-chart');
+  barChart.innerHTML=Object.entries(days).map(([date,count])=>{
+    const h=Math.round((count/maxVal)*100);
+    const label=date.slice(5);
+    const color=count>0?'var(--accent)':'var(--bg3)';
+    return `<div class="bar-wrap">
+      <div class="bar" style="height:${h}%;background:${color};cursor:${count>0?'pointer':'default'};" data-tip="${date}: ${count} files" data-date="${date}" onclick="showDayDetail('${date}')"></div>
+      <div class="bar-label">${label}</div>
+    </div>`;
+  }).join('');
+  document.getElementById('day-detail-panel').innerHTML='<div style="font-size:11px;color:var(--text3);padding:12px 0;">Click a bar to see details for that day.</div>';
+
+  // Storage by camera
+  const maxS=Math.max(frontSize,rearSize,1);
+  document.getElementById('storage-bars').innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:6px;"><span>Front Lawn</span><span>${fmtSizeTotal(frontSize)}</span></div>
+        <div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;"><div style="height:100%;width:${Math.round(frontSize/maxS*100)}%;background:var(--accent);border-radius:4px;"></div></div>
+      </div>
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin-bottom:6px;"><span>Backyard</span><span>${fmtSizeTotal(rearSize)}</span></div>
+        <div style="height:8px;background:var(--bg3);border-radius:4px;overflow:hidden;"><div style="height:100%;width:${Math.round(rearSize/maxS*100)}%;background:var(--green);border-radius:4px;"></div></div>
+      </div>
+    </div>`;
+}
+
+// ─── Init ────────────────────────────────────────────────────────
+loadAllFiles();
+</script>
+</body>
+</html>

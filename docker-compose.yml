@@ -1,0 +1,24 @@
+services:
+  go2rtc:
+    image: alexxit/go2rtc:latest-hardware
+    privileged: true
+    container_name: nvr-go2rtc
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml:ro
+    environment:
+      - GO2RTC_CONFIG=/config/go2rtc.yaml
+
+  nvr-gallery:
+    image: nginx:alpine
+    container_name: nvr-gallery
+    ports:
+      - "8889:80"
+    volumes:
+      - /disks/nvme2tb/NVR:/data/NVR:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./gallery:/usr/share/nginx/html:ro
+    restart: unless-stopped
+    depends_on:
+      - go2rtc

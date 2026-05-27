@@ -1,0 +1,6 @@
+# Never commit these
+go2rtc.yaml
+*.key
+*.pem
+*.crt
+.env
